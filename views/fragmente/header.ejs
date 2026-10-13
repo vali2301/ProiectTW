@@ -46,6 +46,11 @@
             </ul> </nav>
    
     <div id="date-utilizator">
+        <% if (locals.user) { %>
+            <p>Salut, <strong><%= locals.user.nume %></strong> | <a href="/cont">Cont</a> | <a href="/logout">Deconectare</a></p>
+        <% } else { %>
+            <p><a href="/login">Autentificare</a> | <a href="/inregistrare">Înregistrare</a></p>
+        <% } %>
         <p>Utilizator IP: <strong><%= locals.ip %></strong></p>
     </div>
 </header>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ro">
+
+<head>
+    <%- include('../fragmente/head') %>
+    <title><%= titlu %></title>
+</head>
+
+<body>
+    <%- include('../fragmente/header') %>
+
+    <main class="auth-wrapper">
+        <section class="auth-card">
+            <h1>Înregistrare cont</h1>
+            <p class="auth-intro">Crează un cont rapid și prinde ultimele echipamente F1 disponibile în stoc.</p>
+
+            <% if (eroare) { %>
+                <div class="alert alert-danger"><%= eroare %></div>
+            <% } %>
+
+            <% if (succes) { %>
+                <div class="alert alert-success"><%= succes %></div>
+            <% } %>
+
+            <form method="post" action="/inregistrare" class="formular-auth">
+                <div class="form-group">
+                    <label for="nume">Nume complet</label>
+                    <input type="text" id="nume" name="nume" value="<%= dateForm?.nume || '' %>" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="email">Adresă de email</label>
+                    <input type="email" id="email" name="email" value="<%= dateForm?.email || '' %>" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="parola">Parolă</label>
+                    <input type="password" id="parola" name="parola" minlength="8" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="confirmare">Confirmare parolă</label>
+                    <input type="password" id="confirmare" name="confirmare" minlength="8" required>
+                </div>
+
+                <button type="submit" class="btn btn-primary">Creează cont</button>
+            </form>
+
+            <p class="auth-footer">Ai deja cont? <a href="/login">Autentifică-te aici</a>.</p>
+        </section>
+    </main>
+
+    <%- include('../fragmente/footer') %>
+</body>
+
+</html>

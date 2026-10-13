@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ro">
+
+<head>
+    <%- include('../fragmente/head') %>
+    <title><%= titlu %></title>
+</head>
+
+<body>
+    <%- include('../fragmente/header') %>
+
+    <main class="auth-wrapper">
+        <section class="auth-card">
+            <h1>Autentificare</h1>
+            <p class="auth-intro">Conectează-te pentru a accesa comenzile și ofertele Exclusive Apex Gear.</p>
+
+            <% if (eroare) { %>
+                <div class="alert alert-danger"><%= eroare %></div>
+            <% } %>
+
+            <form method="post" action="/login" class="formular-auth">
+                <div class="form-group">
+                    <label for="email">Adresă de email</label>
+                    <input type="email" id="email" name="email" value="<%= dateForm?.email || '' %>" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="parola">Parolă</label>
+                    <input type="password" id="parola" name="parola" required>
+                </div>
+
+                <button type="submit" class="btn btn-primary">Conectare</button>
+            </form>
+
+            <p class="auth-footer">Nu ai cont? <a href="/inregistrare">Creează unul acum</a>.</p>
+        </section>
+    </main>
+
+    <%- include('../fragmente/footer') %>
+</body>
+
+</html>

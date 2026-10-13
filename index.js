@@ -2,6 +2,8 @@ const express = require('express');
 const path = require('path');
 const sass = require('sass');
 const fs = require('fs');
+const session = require('express-session');
+const bcrypt = require('bcryptjs');
 const app = express();
 const port = 8080;
 
@@ -11,16 +13,56 @@ const Produs = require('./module_proprii/produs.js');
 const client = new Client({
     user: 'admin_f1',
     host: 'localhost',
-    database: 'f1_apex_gear', 
-    password: 'admin', 
+    database: 'f1_apex_gear',
+    password: 'admin',
     port: 5432,
 });
 
-client.connect()
-    .then(() => console.log('Conectat cu succes la baza de date f1_apex_gear!'))
-    .catch(err => console.error('Eroare la conectare:', err.stack));
+function initUtilizatoriLocal() {
+    if (!fs.existsSync(authUsersFile)) {
+        fs.writeFileSync(authUsersFile, JSON.stringify({ utilizatori: [] }, null, 2), 'utf8');
+    }
+}
 
+function citesteUtilizatoriLocal() {
+    initUtilizatoriLocal();
+    const continut = fs.readFileSync(authUsersFile, 'utf8');
+    return JSON.parse(continut).utilizatori;
+}
 
+function scrieUtilizatoriLocal(utilizatori) {
+    fs.writeFileSync(authUsersFile, JSON.stringify({ utilizatori }, null, 2), 'utf8');
+}
+
+async function initBaza() {
+    try {
+        await client.connect();
+        console.log('Conectat cu succes la baza de date f1_apex_gear!');
+
+        await client.query(`
+            CREATE TABLE IF NOT EXISTS utilizatori (
+                id SERIAL PRIMARY KEY,
+                nume TEXT NOT NULL,
+                email TEXT NOT NULL UNIQUE,
+                parola TEXT NOT NULL,
+                rol TEXT NOT NULL DEFAULT 'client',
+                creat_la TIMESTAMP WITHOUT TIME ZONE DEFAULT NOW()
+            )
+        `);
+        console.log('Tabelul utilizatori este pregătit.');
+        authDbDisponibila = true;
+    } catch (err) {
+        console.error('Eroare la inițializarea bazei de date:', err.stack);
+        console.warn('Autentificarea va folosi stocarea locală, deoarece nu se pot crea obiecte în baza de date.');
+        authDbDisponibila = false;
+        initUtilizatoriLocal();
+    }
+}
+
+initBaza();
+
+const authUsersFile = path.join(__dirname, 'temp', 'utilizatori.json');
+let authDbDisponibila = false;
 
 const vect_foldere = ["temp", "logs", "backup", "fisiere_uploadate"];
 
@@ -75,8 +117,35 @@ app.set('trust proxy', true);
 
 app.set('view engine', 'ejs');
 app.use(express.static(path.join(__dirname, 'resurse')));
+app.use(express.urlencoded({ extended: false }));
+app.use(session({
+    secret: 'f1-apex-gear-secret-session',
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+        maxAge: 24 * 60 * 60 * 1000,
+        httpOnly: true
+    }
+}));
 app.use(function(req, res, next) {
     res.locals.ip = req.ip;
+    res.locals.user = req.session.user || null;
+
+    const meniu = [
+        { text: "Acasă", link: "/index", icon: "fas fa-home" },
+        { text: "Echipamente", link: "/echipamente", icon: "fas fa-helmet-safety" }
+    ];
+
+    if (req.session.user) {
+        meniu.push({ text: "Cont", link: "/cont", icon: "fas fa-user" });
+        meniu.push({ text: "Deconectare", link: "/logout", icon: "fas fa-sign-out-alt" });
+    } else {
+        meniu.push({ text: "Autentificare", link: "/login", icon: "fas fa-sign-in-alt" });
+        meniu.push({ text: "Înregistrare", link: "/inregistrare", icon: "fas fa-user-plus" });
+    }
+
+    meniu.push({ text: "Contact", link: "/index#contact", icon: "fas fa-envelope" });
+    res.locals.paginiMeniu = meniu;
     next();
 });
 
@@ -137,13 +206,7 @@ function afisareEroare(res, identificator, titlu, text, imagine) {
 const datePagina = {
     titlu: "F1 Apex Gear",
     autor: "Cirstea Constantin-Valentin",
-    descriere: "Echipamente F1 originale pentru fanii adevărați.",
-    paginiMeniu: [
-        { text: "Acasă", link: "/index", icon: "fas fa-home" },
-        { text: "Echipamente", link: "/echipamente", icon: "fas fa-helmet-safety" },
-        { text: "Înregistrare", link: "/inregistrare", icon: "fas fa-user-plus" },
-        { text: "Contact", link: "/index#contact", icon: "fas fa-envelope" }
-    ]
+    descriere: "Echipamente F1 originale pentru fanii adevărați."
 };
 
 app.get(['/', '/index', '/home'], (req, res) => {
@@ -207,6 +270,220 @@ app.get('/echipament/:id', async (req, res) => {
     }
 });
 
+app.get('/inregistrare', (req, res) => {
+    console.log('ROUTE HIT: /inregistrare GET');
+    res.render('pagini/inregistrare', Object.assign({}, datePagina, {
+        titlu: 'Înregistrare cont',
+        eroare: null,
+        succes: null,
+        dateForm: {}
+    }));
+});
+
+app.post('/inregistrare', async (req, res) => {
+    const nume = (req.body.nume || '').trim();
+    const email = (req.body.email || '').trim().toLowerCase();
+    const parola = req.body.parola || '';
+    const confirmare = req.body.confirmare || '';
+
+    let eroare = null;
+    if (!nume || !email || !parola || !confirmare) {
+        eroare = 'Completează toate câmpurile.';
+    } else if (parola.length < 8) {
+        eroare = 'Parola trebuie să aibă cel puțin 8 caractere.';
+    } else if (parola !== confirmare) {
+        eroare = 'Parolele nu coincid.';
+    }
+
+    if (eroare) {
+        return res.render('pagini/inregistrare', Object.assign({}, datePagina, {
+            titlu: 'Înregistrare cont',
+            eroare,
+            dateForm: { nume, email }
+        }));
+    }
+
+    try {
+        if (authDbDisponibila) {
+            const verificare = await client.query('SELECT id FROM utilizatori WHERE email = $1', [email]);
+            if (verificare.rowCount > 0) {
+                return res.render('pagini/inregistrare', Object.assign({}, datePagina, {
+                    titlu: 'Înregistrare cont',
+                    eroare: 'Există deja un cont înregistrat cu acest email.',
+                    dateForm: { nume, email }
+                }));
+            }
+
+            const parolaHash = await bcrypt.hash(parola, 10);
+            const rezultat = await client.query(
+                'INSERT INTO utilizatori (nume, email, parola) VALUES ($1, $2, $3) RETURNING id, nume, email',
+                [nume, email, parolaHash]
+            );
+
+            req.session.user = {
+                id: rezultat.rows[0].id,
+                nume: rezultat.rows[0].nume,
+                email: rezultat.rows[0].email
+            };
+        } else {
+            const utilizatori = citesteUtilizatoriLocal();
+            if (utilizatori.some(u => u.email === email)) {
+                return res.render('pagini/inregistrare', Object.assign({}, datePagina, {
+                    titlu: 'Înregistrare cont',
+                    eroare: 'Există deja un cont înregistrat cu acest email.',
+                    dateForm: { nume, email }
+                }));
+            }
+
+            const parolaHash = await bcrypt.hash(parola, 10);
+            const nouUtilizator = {
+                id: Date.now(),
+                nume,
+                email,
+                parola: parolaHash,
+                rol: 'client',
+                creat_la: new Date().toISOString()
+            };
+            utilizatori.push(nouUtilizator);
+            scrieUtilizatoriLocal(utilizatori);
+
+            req.session.user = {
+                id: nouUtilizator.id,
+                nume: nouUtilizator.nume,
+                email: nouUtilizator.email
+            };
+        }
+
+        res.redirect('/cont');
+    } catch (err) {
+        console.error('Eroare la înregistrare:', err);
+        res.status(500).render('pagini/inregistrare', Object.assign({}, datePagina, {
+            titlu: 'Înregistrare cont',
+            eroare: 'A apărut o eroare în timpul înregistrării. Încearcă din nou.',
+            dateForm: { nume, email }
+        }));
+    }
+});
+
+app.get('/login', (req, res) => {
+    console.log('ROUTE HIT: /login GET');
+    if (req.session.user) {
+        return res.redirect('/cont');
+    }
+
+    res.render('pagini/login', Object.assign({}, datePagina, {
+        titlu: 'Autentificare',
+        eroare: null,
+        dateForm: {}
+    }));
+});
+
+app.post('/login', async (req, res) => {
+    const email = (req.body.email || '').trim().toLowerCase();
+    const parola = req.body.parola || '';
+
+    if (!email || !parola) {
+        return res.render('pagini/login', Object.assign({}, datePagina, {
+            titlu: 'Autentificare',
+            eroare: 'Completează email-ul și parola.',
+            dateForm: { email }
+        }));
+    }
+
+    try {
+        if (authDbDisponibila) {
+            const rezultat = await client.query('SELECT id, nume, email, parola FROM utilizatori WHERE email = $1', [email]);
+            if (rezultat.rowCount === 0) {
+                return res.render('pagini/login', Object.assign({}, datePagina, {
+                    titlu: 'Autentificare',
+                    eroare: 'Email sau parolă invalidă.',
+                    dateForm: { email }
+                }));
+            }
+
+            const utilizator = rezultat.rows[0];
+            const valid = await bcrypt.compare(parola, utilizator.parola);
+            if (!valid) {
+                return res.render('pagini/login', Object.assign({}, datePagina, {
+                    titlu: 'Autentificare',
+                    eroare: 'Email sau parolă invalidă.',
+                    dateForm: { email }
+                }));
+            }
+
+            req.session.user = {
+                id: utilizator.id,
+                nume: utilizator.nume,
+                email: utilizator.email
+            };
+        } else {
+            const utilizatori = citesteUtilizatoriLocal();
+            const utilizator = utilizatori.find(u => u.email === email);
+            if (!utilizator) {
+                return res.render('pagini/login', Object.assign({}, datePagina, {
+                    titlu: 'Autentificare',
+                    eroare: 'Email sau parolă invalidă.',
+                    dateForm: { email }
+                }));
+            }
+
+            const valid = await bcrypt.compare(parola, utilizator.parola);
+            if (!valid) {
+                return res.render('pagini/login', Object.assign({}, datePagina, {
+                    titlu: 'Autentificare',
+                    eroare: 'Email sau parolă invalidă.',
+                    dateForm: { email }
+                }));
+            }
+
+            req.session.user = {
+                id: utilizator.id,
+                nume: utilizator.nume,
+                email: utilizator.email
+            };
+        }
+
+        res.redirect('/cont');
+    } catch (err) {
+        console.error('Eroare la autentificare:', err);
+        res.status(500).render('pagini/login', Object.assign({}, datePagina, {
+            titlu: 'Autentificare',
+            eroare: 'Eroare server. Încearcă din nou mai târziu.',
+            dateForm: { email }
+        }));
+    }
+});
+
+app.get('/cont', (req, res) => {
+    if (!req.session.user) {
+        return res.redirect('/login');
+    }
+
+    res.render('pagini/cont', Object.assign({}, datePagina, {
+        titlu: 'Contul meu',
+        user: req.session.user
+    }));
+});
+
+app.get('/logout', (req, res) => {
+    req.session.destroy(err => {
+        if (err) {
+            console.error('Eroare la deconectare:', err);
+        }
+        res.clearCookie('connect.sid');
+        res.redirect('/');
+    });
+});
+
+app.get('/debug-routes', (req, res) => {
+    const routes = [];
+    app._router.stack.forEach(layer => {
+        if (layer.route && layer.route.path) {
+            routes.push({ path: layer.route.path, methods: layer.route.methods });
+        }
+    });
+    res.json(routes);
+});
 
 
 
@@ -226,6 +503,23 @@ app.get('/favicon.ico', function(req, res) {
             res.status(404).end(); 
         }
     });
+});
+
+app.use(function(err, req, res, next) {
+    console.error('Express error middleware:', err);
+    if (res.headersSent) {
+        return next(err);
+    }
+    const titluEroare = err.status === 404 ? 'Pagină negăsită' : 'Eroare server';
+    res.status(err.status || 500).render('pagini/eroare', Object.assign({}, datePagina, {
+        titlu: titluEroare,
+        infoEroare: {
+            ip: req.ip,
+            titlu: titluEroare,
+            text: err.message || 'A apărut o eroare internă.',
+            imagine: obGlobal && obGlobal.eroare_default ? obGlobal.eroare_default.imagine : ''
+        }
+    }));
 });
 
 app.get(/^\/(.*)/, function(req, res) {

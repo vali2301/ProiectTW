@@ -1,0 +1,151 @@
+:root {
+  --auth-bg-top: rgba(7, 130, 171, 0.18);
+  --auth-bg-bottom: rgba(255, 255, 255, 0.98);
+  --auth-card-border: rgba(7, 130, 171, 0.2);
+  --auth-card-shadow: 0 2.5rem 4.5rem rgba(7, 130, 171, 0.12);
+}
+
+body.dark-theme {
+  --auth-bg-top: rgba(13, 202, 240, 0.14);
+  --auth-bg-bottom: rgba(23, 28, 42, 0.94);
+  --auth-card-border: rgba(13, 202, 240, 0.25);
+  --auth-card-shadow: 0 2.5rem 4.5rem rgba(0, 0, 0, 0.4);
+}
+
+.auth-wrapper {
+  min-height: calc(100vh - 170px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 3rem 1rem;
+  background: radial-gradient(circle at top, rgba(7, 130, 171, 0.16), transparent 36%),
+    radial-gradient(circle at bottom right, rgba(13, 202, 240, 0.12), transparent 28%);
+}
+
+.auth-card {
+  width: min(560px, 100%);
+  padding: 2.2rem 2.25rem;
+  border-radius: 1.5rem;
+  background: linear-gradient(180deg, var(--auth-bg-bottom) 0%, #ffffffef 95%);
+  border: 1px solid var(--auth-card-border);
+  box-shadow: var(--auth-card-shadow);
+  position: relative;
+  overflow: hidden;
+}
+
+body.dark-theme .auth-card {
+  background: linear-gradient(180deg, var(--auth-bg-bottom) 0%, rgba(21, 21, 34, 0.98) 95%);
+}
+
+.auth-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at top left, rgba(7, 130, 171, 0.14), transparent 28%),
+    radial-gradient(circle at bottom right, rgba(13, 202, 240, 0.14), transparent 24%);
+  pointer-events: none;
+}
+
+.auth-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.auth-card h1 {
+  margin-bottom: 0.4rem;
+  font-size: clamp(2rem, 2.5vw, 2.5rem);
+  color: #075c7d;
+}
+
+body.dark-theme .auth-card h1 {
+  color: #8bd7ff;
+}
+
+.auth-intro {
+  margin-bottom: 1.7rem;
+  color: #4f636f;
+  line-height: 1.6;
+}
+
+body.dark-theme .auth-intro {
+  color: #cbd6e3;
+}
+
+.formular-auth {
+  display: grid;
+  gap: 1rem;
+}
+
+.formular-auth .form-group {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.formular-auth label {
+  font-weight: 600;
+  color: #0c4760;
+}
+
+body.dark-theme .formular-auth label {
+  color: #c5e8ff;
+}
+
+.formular-auth input {
+  width: 100%;
+  padding: 0.95rem 1rem;
+  border: 1px solid rgba(7, 130, 171, 0.18);
+  border-radius: 1rem;
+  background: #fbfdff;
+  color: #1f3440;
+  transition: all 0.25s ease;
+}
+
+body.dark-theme .formular-auth input {
+  background: #18202f;
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #eef6ff;
+}
+
+.formular-auth input:focus {
+  outline: none;
+  border-color: #0782ab;
+  box-shadow: 0 0 0 0.22rem rgba(7, 130, 171, 0.15);
+}
+
+.formular-auth button {
+  padding: 1rem 1.15rem;
+  border-radius: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.auth-footer {
+  margin-top: 1.5rem;
+  text-align: center;
+  color: #4f636f;
+}
+
+body.dark-theme .auth-footer {
+  color: #cbd6e3;
+}
+
+.auth-footer a {
+  color: #0782ab;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.auth-footer a:hover {
+  color: #03546b;
+  text-decoration: underline;
+}
+
+@media (max-width: 576px) {
+  .auth-card {
+    padding: 1.6rem 1.5rem;
+  }
+
+  .auth-intro {
+    font-size: 0.95rem;
+  }
+}

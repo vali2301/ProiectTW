@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ro">
+
+<head>
+    <%- include('../fragmente/head') %>
+    <title><%= titlu %></title>
+</head>
+
+<body>
+    <%- include('../fragmente/header') %>
+
+    <main class="container p-4">
+        <section class="auth-card">
+            <h1>Contul meu</h1>
+            <p><strong>Nume:</strong> <%= user.nume %></p>
+            <p><strong>Email:</strong> <%= user.email %></p>
+            <p><strong>Rol:</strong> Client</p>
+            <p><strong>Ultima autentificare:</strong> <%= new Date().toLocaleString('ro-RO') %></p>
+            <p><a href="/logout" class="btn btn-secondary">Deconectare</a></p>
+        </section>
+    </main>
+
+    <%- include('../fragmente/footer') %>
+</body>
+
+</html>
